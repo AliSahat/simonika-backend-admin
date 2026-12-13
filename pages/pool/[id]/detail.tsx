@@ -42,6 +42,8 @@ interface Reading {
 
 interface DeviceStatus {
   serial?: string;
+  waterLevel?: number;
+  distance?: number;
   sensorOk?: boolean;
   sensorValid?: boolean;
   kranIsi?: boolean;
@@ -49,6 +51,12 @@ interface DeviceStatus {
   fillValveOpen?: boolean;
   drainValveOpen?: boolean;
   controlState?: string;
+  configReady?: boolean;
+  runLimitFault?: boolean;
+  lastAck?: {
+    accepted?: boolean;
+    message?: string;
+  };
   receivedAt?: string;
 }
 
@@ -153,15 +161,38 @@ export default function DetailPoolPage() {
     }
   };
 
-  const latest = readings.find(r => typeof r.waterLevel === 'number' && Number.isFinite(r.waterLevel)) ?? readings[0];
-  const hasLevel = !!latest && typeof latest.waterLevel === 'number' && Number.isFinite(latest.waterLevel);
+  const latestDb = readings[0];
+  const liveHasTelemetry = !!deviceStatus && (
+    typeof deviceStatus.waterLevel === 'number' ||
+    typeof deviceStatus.distance === 'number' ||
+    typeof deviceStatus.sensorValid === 'boolean' ||
+    typeof deviceStatus.controlState === 'string'
+  );
+  const liveTime = deviceStatus?.receivedAt ? Date.parse(deviceStatus.receivedAt) : NaN;
+  const dbTime = latestDb?.createdAt ? Date.parse(latestDb.createdAt) : NaN;
+  const useLiveStatus = liveHasTelemetry && (!latestDb || (Number.isFinite(liveTime) && (!Number.isFinite(dbTime) || liveTime >= dbTime)));
+  const latest: Reading | undefined = useLiveStatus ? {
+    _id: latestDb?._id ?? 'live',
+    serial: deviceStatus?.serial ?? data?.serial ?? '',
+    waterLevel: deviceStatus?.waterLevel,
+    distance: deviceStatus?.distance,
+    sensorValid: deviceStatus?.sensorValid ?? deviceStatus?.sensorOk,
+    fillValveOpen: deviceStatus?.fillValveOpen ?? deviceStatus?.kranIsi,
+    drainValveOpen: deviceStatus?.drainValveOpen ?? deviceStatus?.kranBuang,
+    controlState: deviceStatus?.controlState,
+    createdAt: deviceStatus?.receivedAt ?? latestDb?.createdAt ?? new Date().toISOString(),
+  } : latestDb;
+  const hasLevel = !!latest && typeof latest.waterLevel === 'number' && Number.isFinite(latest.waterLevel) && latest.sensorValid !== false;
   const depth = data?.kedalaman && data.kedalaman > 0 ? data.kedalaman : 100;
-  const percent = hasLevel ? Math.min(100, Math.max(0, latest.waterLevel! <= depth ? (latest.waterLevel! / depth) * 100 : latest.waterLevel!)) : 0;
+  const percent = hasLevel ? Math.min(100, Math.max(0, (latest.waterLevel! / depth) * 100)) : 0;
 
   const fillOpen = latest?.fillValveOpen ?? deviceStatus?.fillValveOpen ?? deviceStatus?.kranIsi;
   const drainOpen = latest?.drainValveOpen ?? deviceStatus?.drainValveOpen ?? deviceStatus?.kranBuang;
   const controlState = latest?.controlState ?? deviceStatus?.controlState;
-  const liveSensorInvalid = deviceStatus?.sensorOk === false || deviceStatus?.sensorValid === false || latest?.sensorValid === false;
+  const liveSensorInvalid = latest?.sensorValid === false || (!latest && (deviceStatus?.sensorOk === false || deviceStatus?.sensorValid === false));
+  const configRejected = deviceStatus?.lastAck?.accepted === false;
+  const configMissing = deviceStatus?.configReady === false;
+  const runLimitFault = deviceStatus?.runLimitFault === true;
 
   const valve = (() => {
     if (typeof fillOpen === 'boolean' || typeof drainOpen === 'boolean') {
@@ -193,6 +224,9 @@ export default function DetailPoolPage() {
       {publishNotice && <div className="detail-alert" role="status"><Info size={18} aria-hidden="true" /><p>{publishNotice}</p></div>}
       {waterError && <div className="detail-alert" role="alert"><Info size={18} aria-hidden="true" /><p>{waterError}</p></div>}
       {liveSensorInvalid && <div className="detail-alert" role="status"><Info size={18} aria-hidden="true" /><p>Perangkat terhubung ke HiveMQ, namun pembacaan sensor ultrasonik saat ini di luar rentang wadah (sensorValid/sensorOk: false). Pastikan sensor menghadap permukaan air sesuai jarak konfigurasi.</p></div>}
+      {configRejected && <div className="detail-alert" role="alert"><Info size={18} aria-hidden="true" /><p>Perangkat menolak konfigurasi terakhir: {deviceStatus?.lastAck?.message || 'Periksa nilai kedalaman dan jarak sensor.'}</p></div>}
+      {configMissing && <div className="detail-alert" role="status"><Info size={18} aria-hidden="true" /><p>Perangkat belum memiliki konfigurasi aktif (configReady: false). Tekan &quot;Kirim konfigurasi&quot; saat perangkat online.</p></div>}
+      {runLimitFault && <div className="detail-alert" role="alert"><Info size={18} aria-hidden="true" /><p>Proteksi batas waktu pengisian/pembuangan aktif (runLimitFault). Kirim ulang konfigurasi atau periksa kondisi air &amp; kran.</p></div>}
       {!data.serial && <div className="detail-alert" role="status"><Info size={18} aria-hidden="true" /><p>Serial perangkat belum diatur. Edit wadah untuk menghubungkan data sensor.</p></div>}
       <div className="detail-overview"><section className="detail-water-card" aria-labelledby="water-heading"><div className="detail-card-heading"><h2 id="water-heading"><Droplet size={19} aria-hidden="true" />Level air</h2><span className="detail-auto-label"><span className={autoRefresh && !waterError ? 'enabled' : ''} />{waterError ? 'Pembaruan gagal' : autoRefresh ? 'Pembaruan otomatis' : 'Pembaruan dijeda'}</span></div><div className="detail-water-body"><div><span className="detail-water-value">{hasLevel ? formatValue(latest?.waterLevel) : '—'}<small>cm</small></span><p>{hasLevel ? `${formatValue(percent)}% dari kedalaman ${formatValue(data.kedalaman)} cm` : waterLoading ? 'Memuat pembacaan sensor...' : 'Belum ada pembacaan sensor'}</p><div className="detail-water-track" role="progressbar" aria-label="Persentase air pada visual wadah" aria-valuemin={0} aria-valuemax={100} aria-valuenow={hasLevel ? Math.round(percent) : undefined} aria-valuetext={hasLevel ? `${formatValue(percent)} persen` : 'Belum ada data'}><span style={{ width: `${percent}%` }} /></div><div className="detail-water-scale"><span>0%</span><span>100%</span></div></div><div className="detail-tank" aria-hidden="true"><div className="detail-tank-fill" style={{ height: `${percent}%` }}><WaterWaves className="detail-tank-waves" /></div><Waves size={34} /></div></div><div className="detail-water-timestamp"><Clock size={14} aria-hidden="true" /><span>Pembacaan terakhir: {formatDate(latest?.createdAt)}</span></div></section>
       <div className="detail-metric-stack"><section className="detail-metric"><span className="dashboard-stat-icon blue"><Ruler size={23} aria-hidden="true" /></span><div><p>Jarak sensor ke air</p><strong>{formatValue(latest?.distance)} <small>cm</small></strong><span>Pembacaan sensor ultrasonik</span></div></section><section className="detail-metric"><span className={`dashboard-stat-icon ${valve.tone}`}><SlidersHorizontal size={23} aria-hidden="true" /></span><div><p>Status kendali & valve</p><h3>{valve.label}</h3><span>Mode: {data.modeAuto === false ? 'Manual' : 'Otomatis'}</span></div></section></div></div>

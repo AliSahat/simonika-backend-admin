@@ -4,6 +4,7 @@ import { normalizeSerial, validateWaterControlConfig } from "./waterControl.ts";
 export interface DeviceConfigSource extends WaterControlConfig {
   serial: string;
   modeAuto: boolean;
+  isActive?: boolean;
 }
 
 export interface DeviceConfigPayload {
@@ -11,6 +12,7 @@ export interface DeviceConfigPayload {
   version: 1;
   serial: string;
   modeAuto: boolean;
+  isActive: boolean;
   tankDepthCm: number;
   sensorToBottomCm: number;
   fillStartCm: number;
@@ -28,6 +30,7 @@ export interface SimonikaConfigPayload {
   drain_stop: number;
   sensor_to_bottom: number;
   mode_auto: boolean;
+  is_active: boolean;
 }
 
 export function buildDeviceConfigPayload(source: DeviceConfigSource): DeviceConfigPayload {
@@ -41,6 +44,7 @@ export function buildDeviceConfigPayload(source: DeviceConfigSource): DeviceConf
     version: 1,
     serial: normalizeSerial(source.serial),
     modeAuto: source.modeAuto,
+    isActive: source.isActive ?? true,
     tankDepthCm: config.kedalaman,
     sensorToBottomCm: config.jarakSensorDasar,
     fillStartCm: config.batasIsiMulai,
@@ -65,5 +69,6 @@ export function buildSimonikaConfigPayload(source: DeviceConfigSource): Simonika
     drain_stop: config.batasBuangBerhenti,
     sensor_to_bottom: config.jarakSensorDasar,
     mode_auto: source.modeAuto,
+    is_active: source.isActive ?? true,
   };
 }

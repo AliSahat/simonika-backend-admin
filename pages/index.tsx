@@ -207,14 +207,6 @@ const LoginPage: React.FC = () => {
       <div className="login-floating login-floating-water" aria-hidden="true"><Droplet size={28} /></div>
       <div className="login-floating login-floating-chart" aria-hidden="true"><ChartNoAxesColumnIncreasing size={28} /></div>
       <div className="login-shell">
-        <div className="login-brand">
-          <span className="login-brand-icon"><Waves aria-hidden="true" size={24} /></span>
-          <div className="login-brand-text">
-            <span>SIMONIKA</span>
-            <small>Smart Water IoT</small>
-          </div>
-          <span className="login-live-pill"><span className="login-live-dot" /> Live</span>
-        </div>
         <section className="login-card" aria-labelledby="login-title">
           <header className="login-heading">
             <span className="login-eyebrow">SELAMAT DATANG KEMBALI</span>

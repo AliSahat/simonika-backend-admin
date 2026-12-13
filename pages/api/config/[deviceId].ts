@@ -166,26 +166,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return res.status(404).json({ success: false, message: "Konfigurasi wadah tidak ditemukan" });
       }
 
-      let mqttPublishResult = null;
-      if (updatedPool.isActive) {
-        mqttPublishResult = await publishDeviceConfig(updatedPool);
-      }
+      const mqttPublishResult = await publishDeviceConfig(updatedPool);
 
       return res.status(200).json({
         success: true,
         message: updatedPool.isActive
           ? "Konfigurasi wadah berhasil diperbarui dan dipublish ke MQTT (retain: true, QoS: 1)"
-          : "Konfigurasi wadah berhasil disimpan (wadah nonaktif, tidak dipublish ke MQTT)",
-        mqtt: mqttPublishResult
-          ? {
-              published: true,
-              retain: true,
-              qos: 1,
-              topic: mqttPublishResult.simonikaTopic,
-              legacy_topic: mqttPublishResult.topic,
-              payload: mqttPublishResult.simonikaPayload,
-            }
-          : { published: false },
+          : "Konfigurasi wadah berhasil diperbarui (isActive: false) dan dipublish ke MQTT agar perangkat berhenti",
+        mqtt: {
+          published: true,
+          retain: true,
+          qos: 1,
+          topic: mqttPublishResult.simonikaTopic,
+          legacy_topic: mqttPublishResult.topic,
+          payload: mqttPublishResult.simonikaPayload,
+        },
         data: formatConfigResponse(updatedPool),
       });
     }

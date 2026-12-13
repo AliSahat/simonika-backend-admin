@@ -21,8 +21,8 @@ const valid = {
 test("menerima konfigurasi valid untuk ukuran wadah yang berbeda (camelCase & snake_case)", () => {
   assert.deepEqual(validateWaterControlConfig(valid), valid);
   assert.doesNotThrow(() => validateWaterControlConfig({
-    kedalaman: 60, jarakSensorDasar: 64, batasIsiMulai: 15,
-    batasBuangBerhenti: 40, batasIsiBerhenti: 50, batasBuangMulai: 57,
+    kedalaman: 30, jarakSensorDasar: 30, batasIsiMulai: 10,
+    batasBuangBerhenti: 15, batasIsiBerhenti: 20, batasBuangMulai: 25,
   }));
   assert.deepEqual(
     validateWaterControlConfig({
@@ -69,6 +69,18 @@ test("menolak nilai <= 0 dan memberikan pesan spesifik pada setiap pelanggaran h
     () => validateWaterControlConfig({ ...valid, batasBuangMulai: 120 }),
     /melebihi/,
   );
+  assert.throws(
+    () => validateWaterControlConfig({ ...valid, jarakSensorDasar: 99 }),
+    /tidak boleh lebih kecil dari kedalaman/,
+  );
+  assert.throws(
+    () => validateWaterControlConfig({ ...valid, jarakSensorDasar: 401 }),
+    /melebihi batas maksimum sensor/,
+  );
+  assert.throws(
+    () => validateWaterControlConfig({ ...valid, jarakSensorDasar: 100, batasBuangMulai: 99 }),
+    /zona buta sensor ultrasonik/,
+  );
 });
 
 test("menolak angka non-finite dan serial yang dapat menyisipkan topic MQTT", () => {
@@ -78,7 +90,7 @@ test("menolak angka non-finite dan serial yang dapat menyisipkan topic MQTT", ()
 
 test("membangun payload MQTT dengan mapping final (legacy & simonika)", () => {
   assert.deepEqual(buildDeviceConfigPayload({ serial: "00E5B570", modeAuto: true, ...valid }), {
-    type: "water-control-config", version: 1, serial: "00e5b570", modeAuto: true,
+    type: "water-control-config", version: 1, serial: "00e5b570", modeAuto: true, isActive: true,
     tankDepthCm: 100, sensorToBottomCm: 103, fillStartCm: 30,
     fillStopCm: 90, drainStartCm: 95, drainStopCm: 75,
   });
@@ -92,7 +104,11 @@ test("membangun payload MQTT dengan mapping final (legacy & simonika)", () => {
     drain_stop: 75,
     sensor_to_bottom: 103,
     mode_auto: true,
+    is_active: true,
   });
+
+  assert.equal(buildDeviceConfigPayload({ serial: "00E5B570", modeAuto: false, isActive: false, ...valid }).isActive, false);
+  assert.equal(buildSimonikaConfigPayload({ serial: "00E5B570", modeAuto: false, isActive: false, ...valid }).is_active, false);
 });
 
 test("mem-parsing telemetry Firmware v2, topic simonika/{deviceId}/telemetry (snake_case), serta kompatibilitas Firmware v1", () => {

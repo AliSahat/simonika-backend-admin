@@ -318,35 +318,11 @@ export async function publishDeviceConfig(
   const topic = `devices/${payload.serial}/command`;
   const simonikaTopic = `simonika/${payload.serial}/config`;
 
-  await ensureMqttConnected(2500).catch(() => undefined);
+  await ensureMqttConnected(4000).catch(() => undefined);
   await Promise.all([
     publishMqtt(simonikaTopic, simonikaPayload, { qos: 1, retain: true }),
     publishMqtt(topic, payload, { qos: 1, retain: true }),
   ]);
-
-  // Kompatibilitas Firmware v1
-  const status = getDeviceStatus(payload.serial);
-  if (status && "jarakDasar" in status && !("configReady" in status) && pool.kedalaman > 0) {
-    const jarakDasar = Math.max(5, Math.min(400, Math.round(pool.jarakSensorDasar * 10) / 10));
-    const batasBawah = Math.max(0, Math.min(95, Math.round((pool.batasIsiMulai / pool.kedalaman) * 1000) / 10));
-    const batasAtas = Math.max(batasBawah + 5, Math.min(100, Math.round((pool.batasBuangMulai / pool.kedalaman) * 1000) / 10));
-    const rawHyst = Math.round(((pool.batasIsiBerhenti - pool.batasIsiMulai) / pool.kedalaman) * 1000) / 10;
-    const maxHyst = Math.max(0, Math.floor(((batasAtas - batasBawah - 0.2) / 2) * 10) / 10);
-    const hysteresis = Math.max(0, Math.min(10, maxHyst, rawHyst));
-    await publishMqtt(
-      topic,
-      {
-        serial: payload.serial,
-        modeAuto: pool.modeAuto,
-        isActive: pool.isActive ?? true,
-        jarakDasar,
-        batasBawah,
-        batasAtas,
-        hysteresis,
-      },
-      { qos: 1, retain: true },
-    ).catch(() => undefined);
-  }
 
   return { topic, simonikaTopic, payload, simonikaPayload };
 }

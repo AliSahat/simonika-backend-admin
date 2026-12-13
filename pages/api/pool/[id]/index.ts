@@ -56,13 +56,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (!updatedPool) return res.status(404).json({ success: false, message: "Data tidak ditemukan" });
 
       let mqttPublished = false;
-      if (updatedPool.isActive) {
-        try {
-          await publishDeviceConfig(updatedPool);
-          mqttPublished = true;
-        } catch (mqttErr) {
-          console.error("Auto-publish MQTT on pool update warning:", mqttErr instanceof Error ? mqttErr.message : mqttErr);
-        }
+      try {
+        await publishDeviceConfig(updatedPool);
+        mqttPublished = true;
+      } catch (mqttErr) {
+        console.error("Auto-publish MQTT on pool update warning:", mqttErr instanceof Error ? mqttErr.message : mqttErr);
       }
       return res.status(200).json({ success: true, mqttPublished, data: updatedPool });
     }

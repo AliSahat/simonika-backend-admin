@@ -1,3 +1,6 @@
+export const SENSOR_MIN_CM = 2;
+export const SENSOR_MAX_CM = 400;
+
 export const WATER_CONTROL_STATES = [
   "IDLE",
   "FILLING",
@@ -151,6 +154,24 @@ export function validateWaterControlConfig(
   if (config.batasIsiBerhenti >= config.batasBuangMulai) {
     throw new ConfigValidationError(
       `Urutan ambang level air tidak valid: fill_stop (${config.batasIsiBerhenti} cm) harus lebih kecil dari drain_start (${config.batasBuangMulai} cm). Rumus wajib: 0 < fill_start < drain_stop < fill_stop < drain_start < max_depth`,
+    );
+  }
+
+  if (config.jarakSensorDasar < config.kedalaman) {
+    throw new ConfigValidationError(
+      `Jarak sensor ke dasar (sensor_to_bottom: ${config.jarakSensorDasar} cm) tidak boleh lebih kecil dari kedalaman wadah (max_depth: ${config.kedalaman} cm)`,
+    );
+  }
+
+  if (config.jarakSensorDasar > SENSOR_MAX_CM) {
+    throw new ConfigValidationError(
+      `Jarak sensor ke dasar (sensor_to_bottom: ${config.jarakSensorDasar} cm) melebihi batas maksimum sensor (${SENSOR_MAX_CM} cm)`,
+    );
+  }
+
+  if (config.jarakSensorDasar - config.batasBuangMulai < SENSOR_MIN_CM) {
+    throw new ConfigValidationError(
+      `Jarak antara sensor dan batas mulai buang minimal ${SENSOR_MIN_CM} cm (zona buta sensor ultrasonik)`,
     );
   }
 
